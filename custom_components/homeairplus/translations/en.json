@@ -1,0 +1,43 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Home Air Plus",
+        "description": "Address of the bridge that forwards to the controller.",
+        "data": { "host": "Host", "port": "Port" }
+      },
+      "reconfigure": {
+        "title": "Home Air Plus",
+        "description": "New address of the bridge.",
+        "data": { "host": "Host", "port": "Port" }
+      }
+    },
+    "error": { "cannot_connect": "Cannot read the controller" },
+    "abort": {
+      "already_configured": "This bridge is already configured",
+      "reconfigure_successful": "Address updated"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "scan_interval": "Polling interval (seconds)",
+          "min_temp": "Lowest set-point",
+          "max_temp": "Highest set-point"
+        }
+      }
+    },
+    "error": { "invalid_limits": "The lowest set-point must be below the highest" }
+  },
+  "entity": {
+    "climate": { "plant": { "name": "Plant" } },
+    "sensor": {
+      "supply": { "name": "Supply temperature" },
+      "return_air": { "name": "Return temperature" },
+      "valve": { "name": "Valve" },
+      "fan": { "name": "Fan" }
+    }
+  }
+}

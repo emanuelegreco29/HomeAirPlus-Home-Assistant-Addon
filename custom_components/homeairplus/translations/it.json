@@ -1,0 +1,43 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Home Air Plus",
+        "description": "Indirizzo del bridge che inoltra al controllore.",
+        "data": { "host": "Indirizzo", "port": "Porta" }
+      },
+      "reconfigure": {
+        "title": "Home Air Plus",
+        "description": "Nuovo indirizzo del bridge.",
+        "data": { "host": "Indirizzo", "port": "Porta" }
+      }
+    },
+    "error": { "cannot_connect": "Impossibile leggere il controllore" },
+    "abort": {
+      "already_configured": "Questo bridge è già configurato",
+      "reconfigure_successful": "Indirizzo aggiornato"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opzioni",
+        "data": {
+          "scan_interval": "Intervallo di lettura (secondi)",
+          "min_temp": "Set-point minimo",
+          "max_temp": "Set-point massimo"
+        }
+      }
+    },
+    "error": { "invalid_limits": "Il minimo deve essere inferiore al massimo" }
+  },
+  "entity": {
+    "climate": { "plant": { "name": "Impianto" } },
+    "sensor": {
+      "supply": { "name": "Temperatura mandata" },
+      "return_air": { "name": "Temperatura ripresa" },
+      "valve": { "name": "Valvola" },
+      "fan": { "name": "Ventilatore" }
+    }
+  }
+}
