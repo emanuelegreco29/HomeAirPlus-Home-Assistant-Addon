@@ -42,7 +42,7 @@ jobs:
       fail-fast: false
       matrix:
         # The oldest release allowed by hacs.json, and the newest one
-        homeassistant: ["homeassistant==2026.8.3", "homeassistant"]
+        homeassistant: ["homeassistant==2026.12.0", "homeassistant"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

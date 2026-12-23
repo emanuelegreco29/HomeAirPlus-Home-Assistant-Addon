@@ -20,7 +20,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 
 class _HvacClimate(HvacEntity, ClimateEntity):
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = 0.5
     _attr_supported_features = (
         ClimateEntityFeature.TARGET_TEMPERATURE
@@ -93,11 +93,11 @@ class ZoneClimate(_HvacClimate):
         return self._zone.on
 
     @property
-    def current_temperature(self):
+    def native_current_temperature(self):
         return self._zone.current
 
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         return self._zone.target
 
     @property
@@ -122,11 +122,11 @@ class PlantClimate(_HvacClimate):
         return self.coordinator.data.plant.on
 
     @property
-    def current_temperature(self):
+    def native_current_temperature(self):
         return self.coordinator.data.plant.return_air
 
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         return self.coordinator.data.plant.target
 
     def _set_on(self, on: bool):

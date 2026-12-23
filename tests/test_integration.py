@@ -77,7 +77,7 @@ async def test_zone_state_and_commands(machine):
     assert zone.hvac_mode == HVACMode.HEAT
     assert zone.hvac_action in (HVACAction.IDLE, HVACAction.HEATING)
     await zone.async_set_temperature(temperature=21)
-    assert zone.target_temperature == 21.0
+    assert zone.native_target_temperature == 21.0
 
 
 async def test_summer_offers_cooling(machine):
@@ -151,3 +151,14 @@ async def test_diagnostics_hide_room_names(machine):
     entry = MagicMock(runtime_data=coordinator, options={})
     result = await async_get_config_entry_diagnostics(MagicMock(), entry)
     assert "ZONA" not in str(result)
+
+
+async def test_uses_native_temperature_properties(machine):
+    zone = (await _entities(climate, await _coordinator(machine)))[2]
+    assert zone.native_temperature_unit == "°C"
+    assert zone.native_current_temperature == 23.4
+    assert zone.native_target_temperature == 24.0
+    legacy = {"temperature_unit", "current_temperature", "target_temperature"}
+    for cls in type(zone).__mro__:
+        if cls.__module__ == climate.__name__:
+            assert not legacy & set(vars(cls)) - {"__doc__"}

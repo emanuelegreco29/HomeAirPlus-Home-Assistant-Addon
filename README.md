@@ -1,6 +1,6 @@
 # Home Air Plus for Home Assistant
 
-[![CI](https://github.com/emanuelegreco29/homeairplus/actions/workflows/ci.yml/badge.svg)](https://github.com/emanuelegreco29/homeairplus/actions/workflows/ci.yml)
+[![CI](https://github.com/emanuelegreco29/HomeAirPlus-Home-Assistant-Addon/actions/workflows/ci.yml/badge.svg)](https://github.com/emanuelegreco29/HomeAirPlus-Home-Assistant-Addon/actions/workflows/ci.yml)
 [![HACS](https://img.shields.io/badge/HACS-custom-orange.svg)](https://hacs.xyz)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
@@ -85,29 +85,76 @@ The controller has **no authentication**: anyone who can reach it can change you
 
 ## Installation
 
-### HACS
+Requirements: Home Assistant 2026.12.0 or newer, and a bridge that already serves the controller (see above).
 
-1. HACS → three dots → **Custom repositories**.
-2. Add `https://github.com/emanuelegreco29/homeairplus` with type **Integration**.
-3. Download **Home Air Plus** and restart Home Assistant.
+**Check the bridge first.** From a machine allowed by the bridge, open `http://<bridge address>/index.cgx`. You should see XML starting with `<form>`. If you do not, fix the bridge before installing anything. If you restricted access to Home Assistant only, temporarily allow your computer for this test.
 
-### Manual
+### Option A: HACS (recommended)
 
-Copy `custom_components/homeairplus` into your `config/custom_components/` folder and restart Home Assistant.
+1. Install [HACS](https://www.hacs.xyz/docs/use/download/download/) if you do not have it yet.
+2. Open **HACS**, then the three dots (top right) → **Custom repositories**.
+3. Repository: `https://github.com/emanuelegreco29/HomeAirPlus-Home-Assistant-Addon`, type: **Integration**. Confirm with **Add**.
+4. Search **Home Air Plus**, open it and press **Download**. While only pre-releases exist, pick the version offered in the download dialog.
+5. **Restart Home Assistant** (Settings → three dots → Restart).
+
+### Option B: manual
+
+1. Download this repository (**Code → Download ZIP**).
+2. Copy the folder `custom_components/homeairplus` into the `custom_components` folder of your Home Assistant configuration (create it if missing). You should end up with `config/custom_components/homeairplus/manifest.json`.
+3. Restart Home Assistant.
+
+> This is a custom **integration**, not a Supervisor add-on: do not add it to the add-on store.
 
 ## Configuration
 
-**Settings → Devices & services → Add integration → Home Air Plus**, then enter the address and port of the bridge. If the address changes later, use **Reconfigure**.
+1. **Settings → Devices & services → Add integration**, search **Home Air Plus**.
+2. **Host**: the bridge address only, such as `192.168.1.20`. No `http://`, no path.
+3. **Port**: `80`, unless your bridge listens elsewhere.
+4. Submit. A device named *Home Air Plus* appears with one thermostat per installed zone, one plant thermostat and four sensors.
 
-Options:
+Then, to make it yours:
 
-| Option | Default |
+- **Rename the zones**: open a thermostat → gear icon → **Name**. The names on the controller are often generic.
+- **Assign areas** from the same dialog, so zones show up in the right rooms.
+- **Change address or port**: the integration's three dots → **Reconfigure**.
+- **Options** (**Configure** button):
+
+| Option | Default | Notes |
+|---|---|---|
+| Polling interval (seconds) | 30 | 10 to 600. The controller is small: do not poll faster than needed. |
+| Lowest set-point (°C) | 15 | Thermostats cannot be set below this. |
+| Highest set-point (°C) | 30 | Thermostats cannot be set above this. |
+
+### Dashboard example
+
+```yaml
+type: thermostat
+entity: climate.home_air_plus_zone_1  # use your entity id
+features:
+  - type: climate-hvac-modes
+```
+
+### First test
+
+Change one set-point by half a degree from Home Assistant, then check it on the controller's own page. Put it back afterwards.
+
+## Troubleshooting
+
+| Symptom | Check |
 |---|---|
-| Polling interval (seconds) | 30 |
-| Lowest set-point (°C) | 15 |
-| Highest set-point (°C) | 30 |
+| *Cannot read the controller* during setup | Open `/index.cgx` through the bridge. Check the `allow` line of nginx contains the Home Assistant address, and that Host has no `http://`. |
+| Entities become unavailable | Bridge powered and reachable, cable to the controller, bridge address unchanged (reserve it on your router). |
+| nginx returns `502 Bad Gateway` | The bridge cannot reach the controller: check the wired interface address and subnet. |
+| A zone is missing | Only zones marked as installed by the controller are created. |
+| Heating shown instead of cooling | The season is set on the controller itself. |
 
-Rename zones and assign them to areas from Home Assistant as usual.
+To report a bug, download diagnostics (integration → three dots) and open an issue. For detailed logs:
+
+```yaml
+logger:
+  logs:
+    custom_components.homeairplus: debug
+```
 
 ## How it talks to the controller
 

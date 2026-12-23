@@ -1,5 +1,8 @@
 """Setup from the UI: the address of the bridge in front of the controller."""
 
+# Home Assistant aliases voluptuous to probatio at runtime; the type checker cannot know.
+# pyright: reportArgumentType=false
+
 from __future__ import annotations
 
 import aiohttp
