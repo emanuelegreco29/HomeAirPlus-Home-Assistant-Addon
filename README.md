@@ -121,7 +121,7 @@ Then, to make it yours:
 
 | Option | Default | Notes |
 |---|---|---|
-| Polling interval (seconds) | 30 | 10 to 600. The controller is small: do not poll faster than needed. |
+| Polling interval (seconds) | 30 | 5 to 600. The controller is small: below 10, go back up if entities turn unavailable. |
 | Lowest set-point (°C) | 15 | Thermostats cannot be set below this. |
 | Highest set-point (°C) | 30 | Thermostats cannot be set above this. |
 

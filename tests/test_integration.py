@@ -4,6 +4,7 @@ import urllib.request
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+import voluptuous as vol
 from homeassistant.components.climate import HVACAction, HVACMode
 from homeassistant.exceptions import HomeAssistantError
 
@@ -162,3 +163,19 @@ async def test_uses_native_temperature_properties(machine):
     for cls in type(zone).__mro__:
         if cls.__module__ == climate.__name__:
             assert not legacy & set(vars(cls)) - {"__doc__"}
+
+
+async def test_options_allow_polling_every_five_seconds():
+    flow = config_flow.HomeAirPlusOptionsFlow()
+    with patch.object(
+        config_flow.HomeAirPlusOptionsFlow,
+        "config_entry",
+        MagicMock(options={}),
+        create=True,
+    ):
+        result = await flow.async_step_init()
+    schema = result["data_schema"]
+    limits = {"min_temp": 15, "max_temp": 30}
+    assert schema({"scan_interval": 5, **limits})["scan_interval"] == 5
+    with pytest.raises(vol.Invalid):
+        schema({"scan_interval": 4, **limits})

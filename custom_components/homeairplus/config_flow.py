@@ -88,7 +88,7 @@ class HomeAirPlusOptionsFlow(OptionsFlowWithReload):
             {
                 vol.Required(
                     CONF_SCAN_INTERVAL, default=current.get(CONF_SCAN_INTERVAL, SCAN_SECONDS)
-                ): vol.All(vol.Coerce(int), vol.Range(min=10, max=600)),
+                ): vol.All(vol.Coerce(int), vol.Range(min=5, max=600)),
                 vol.Required(
                     CONF_MIN_TEMP, default=current.get(CONF_MIN_TEMP, MIN_TARGET)
                 ): temperature,
