@@ -73,7 +73,7 @@ class HvacCoordinator(DataUpdateCoordinator[Snapshot]):
             await command
         except (*_ERRORS, ValueError, KeyError) as err:
             raise HomeAssistantError(f"Comando non riuscito: {err}") from err
-        await self.async_request_refresh()
+        await self.async_refresh()
 
 
 class HvacEntity(CoordinatorEntity[HvacCoordinator]):

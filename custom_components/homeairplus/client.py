@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random  # nosec B311: only a cache-busting suffix
+import time
 import xml.etree.ElementTree as ET  # nosec B405: page of a local device, expat limits expansion
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -10,6 +11,8 @@ from dataclasses import dataclass
 READ_PATH = "/index.cgx"
 MIN_TARGET = 15.0
 MAX_TARGET = 30.0
+# After a write the controller can report the old value again for a few seconds.
+SETTLE_SECONDS = 15.0
 
 PLANT_ON = "s16416"
 PLANT_TARGET = "t16422"
@@ -65,10 +68,11 @@ def _number(text: str) -> float | None:
     return None if value < -300 else value
 
 
-def parse(page: str) -> Snapshot:
+def parse(page: str, written: dict[str, str] | None = None) -> Snapshot:
     try:
         root = ET.fromstring(page.lstrip("\ufeff"))  # nosec B314
         values = {node[0].text: (node[1].text or "") for node in root if len(node) == 2}
+        values.update(written or {})
         plant = Plant(
             on=values[PLANT_ON] == "1",
             winter=values[PLANT_SEASON] == "1",
@@ -105,15 +109,21 @@ class HvacClient:
         self.min_target = min_target
         self.max_target = max_target
         self._zones: set[int] = set()
+        self.clock: Callable[[], float] = time.monotonic
+        self._written: dict[str, tuple[str, float]] = {}  # variable: value, expiry
 
     async def read(self) -> Snapshot:
-        snapshot = parse(await self._fetch(READ_PATH))
+        page = await self._fetch(READ_PATH)
+        now = self.clock()
+        self._written = {k: v for k, v in self._written.items() if v[1] > now}
+        snapshot = parse(page, {k: value for k, (value, _) in self._written.items()})
         self._zones = set(snapshot.zones)
         return snapshot
 
     async def _write(self, variable: str, value: str) -> None:
         buster = random.randint(100000, 199999)  # nosec B311
         await self._fetch(f"/evo.xml?{variable}={value}?{buster}")
+        self._written[variable] = (value, self.clock() + SETTLE_SECONDS)
 
     async def _zone_variables(self, number: int) -> tuple[str, ...]:
         if not self._zones:

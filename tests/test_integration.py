@@ -10,7 +10,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.homeairplus import climate, config_flow, sensor
 from custom_components.homeairplus.client import HvacClient
-from custom_components.homeairplus.coordinator import base_url
+from custom_components.homeairplus.coordinator import HvacCoordinator, base_url
 from tests.fake_machine import FakeMachine
 
 
@@ -179,3 +179,15 @@ async def test_options_allow_polling_every_five_seconds():
     assert schema({"scan_interval": 5, **limits})["scan_interval"] == 5
     with pytest.raises(vol.Invalid):
         schema({"scan_interval": 4, **limits})
+
+
+async def test_command_refreshes_at_once():
+    # The debounced request_refresh would leave the second of two commands on screen late.
+    coordinator = MagicMock()
+    coordinator.async_refresh = AsyncMock()
+
+    async def command():
+        return None
+
+    await HvacCoordinator.async_command(coordinator, command())
+    coordinator.async_refresh.assert_awaited_once()
