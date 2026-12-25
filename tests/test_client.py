@@ -3,7 +3,7 @@ import unittest
 import urllib.request
 
 from custom_components.homeairplus.client import (
-    SETTLE_SECONDS,
+    WRITE_ATTEMPTS,
     HvacClient,
     HvacError,
     zone_action,
@@ -21,6 +21,11 @@ class ClientTest(unittest.TestCase):
                 return r.read().decode("utf-8-sig")
 
         self.client = HvacClient(fetch)
+
+        async def no_wait(_seconds):
+            await asyncio.sleep(0)
+
+        self.client.sleep = no_wait
 
     def read(self):
         return asyncio.run(self.client.read())
@@ -54,12 +59,12 @@ class ClientTest(unittest.TestCase):
 
     def test_set_zone_target_writes_one_decimal(self):
         asyncio.run(self.client.set_zone_target(2, 21.5))
-        self.assertRegex(self.machine.requests[-1], r"^/evo\.xml\?t08994=21\.5\?\d{6}$")
+        self.assertRegex(self.writes()[-1], r"^/evo\.xml\?t08994=21\.5\?\d{6}$")
         self.assertEqual(21.5, self.read().zones[2].target)
 
     def test_zone_on_is_zero_on_the_wire(self):
         asyncio.run(self.client.set_zone_on(1, True))
-        self.assertRegex(self.machine.requests[-1], r"^/evo\.xml\?s09015=0\?")
+        self.assertRegex(self.writes()[-1], r"^/evo\.xml\?s09015=0\?")
         self.assertTrue(self.read().zones[1].on)
         asyncio.run(self.client.set_zone_on(1, False))
         self.assertFalse(self.read().zones[1].on)
@@ -67,8 +72,8 @@ class ClientTest(unittest.TestCase):
     def test_plant_writes(self):
         asyncio.run(self.client.set_plant_on(False))
         asyncio.run(self.client.set_plant_target(20))
-        self.assertRegex(self.machine.requests[-2], r"^/evo\.xml\?s16416=0\?")
-        self.assertRegex(self.machine.requests[-1], r"^/evo\.xml\?t16422=20\.0\?")
+        self.assertRegex(self.writes()[-2], r"^/evo\.xml\?s16416=0\?")
+        self.assertRegex(self.writes()[-1], r"^/evo\.xml\?t16422=20\.0\?")
 
     def test_out_of_range_target_is_refused_without_writing(self):
         for bad in (5, 40):
@@ -95,45 +100,42 @@ class ClientTest(unittest.TestCase):
 
     def test_custom_limits(self):
         client = HvacClient(self.client._fetch, min_target=18, max_target=25)
+        client.sleep = self.client.sleep
         with self.assertRaises(ValueError):
             asyncio.run(client.set_plant_target(17.5))
         asyncio.run(client.set_plant_target(25))
-        self.assertRegex(self.machine.requests[-1], r"^/evo\.xml\?t16422=25\.0\?")
+        self.assertRegex(self.writes()[-1], r"^/evo\.xml\?t16422=25\.0\?")
 
-    def test_stale_value_right_after_a_write_is_ignored(self):
-        # The controller can report the old value again a few seconds after a write.
-        now = [100.0]
-        client = self.client
-        client.clock = lambda: now[0]
-        asyncio.run(client.set_zone_on(2, False))
-        asyncio.run(client.set_zone_target(2, 21.0))
-        for elapsed, switch, target in ((0, "1", "21.0"), (5, "0", "24.0"), (10, "1", "21.0")):
-            now[0] = 100.0 + elapsed
-            self.machine.apply("s09019", switch)
-            self.machine.apply("t08994", target)
-            zone = asyncio.run(client.read()).zones[2]
-            self.assertFalse(zone.on, elapsed)
-            self.assertEqual(21.0, zone.target, elapsed)
+    def writes(self):
+        return [r for r in self.machine.requests if "evo.xml" in r]
 
-    def test_machine_value_wins_after_the_settle_time(self):
-        now = [100.0]
-        client = self.client
-        client.clock = lambda: now[0]
-        asyncio.run(client.set_plant_on(False))
-        self.machine.apply("s16416", "1")  # switched back on at the wall
-        now[0] += SETTLE_SECONDS + 1
-        self.assertTrue(asyncio.run(client.read()).plant.on)
+    def test_reverted_write_is_sent_again(self):
+        self.machine.undo_writes = 2
+        asyncio.run(self.client.set_zone_on(2, False))
+        self.assertEqual(3, len(self.writes()))
+        self.assertFalse(self.read().zones[2].on)
 
-    def test_failed_write_is_not_shown_as_done(self):
-        async def fetch(path):
-            if "evo.xml" in path:
-                raise TimeoutError
-            return await self.client._fetch(path)
+    def test_accepted_write_is_sent_once(self):
+        asyncio.run(self.client.set_zone_target(2, 21))
+        self.assertEqual(1, len(self.writes()))
 
-        client = HvacClient(fetch)
-        with self.assertRaises(TimeoutError):
-            asyncio.run(client.set_zone_on(2, False))
-        self.assertTrue(asyncio.run(client.read()).zones[2].on)
+    def test_write_always_reverted_raises(self):
+        self.machine.undo_writes = 99
+        with self.assertRaises(HvacError):
+            asyncio.run(self.client.set_zone_on(2, False))
+        self.assertEqual(WRITE_ATTEMPTS, len(self.writes()))
+
+    def test_newer_command_stops_the_older_retry(self):
+        async def both():
+            self.machine.undo_writes = 1
+            await asyncio.gather(
+                self.client.set_zone_on(2, False), self.client.set_zone_on(2, True)
+            )
+
+        self.read()
+        asyncio.run(both())
+        self.assertEqual(2, len(self.writes()))
+        self.assertTrue(self.read().zones[2].on)
 
     def test_unreadable_page_raises(self):
         self.machine.xml = "<html>rebooting"

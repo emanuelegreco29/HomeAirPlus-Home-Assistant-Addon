@@ -160,6 +160,7 @@ logger:
 
 - Read: `GET /index.cgx` returns every variable as XML.
 - Write: `GET /evo.xml?<variable>=<value>?<random number>`.
+- The controller sometimes accepts a write and reverts it within a second, so each write is read back after 1.5 s and sent again if it did not stick (up to 5 times, then the command fails with an error).
 
 Variable ids are listed at the top of [`client.py`](custom_components/homeairplus/client.py). Controllers programmed differently may use other ids: open an issue with your diagnostics file.
 

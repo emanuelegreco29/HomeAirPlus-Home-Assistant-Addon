@@ -11,6 +11,7 @@ class FakeMachine:
     def __init__(self):
         self.xml = FIXTURE.read_text(encoding="utf-8-sig")
         self.requests = []
+        self.undo_writes = 0  # the controller sometimes reverts a write right away
         machine = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -18,7 +19,10 @@ class FakeMachine:
                 machine.requests.append(self.path)
                 write = re.fullmatch(r"/evo\.xml\?(\w+)=([^?]+)\?\d+", self.path)
                 if write:
-                    machine.apply(*write.groups())
+                    if machine.undo_writes:
+                        machine.undo_writes -= 1
+                    else:
+                        machine.apply(*write.groups())
                     body = "<form/>"
                 elif self.path == "/index.cgx":
                     body = machine.xml
